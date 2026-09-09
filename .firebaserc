@@ -1,5 +1,15 @@
 {
   "projects": {
     "default": "blend-in-delon"
-  }
+  },
+  "targets": {
+    "blend-in-delon": {
+      "hosting": {
+        "undercover-otter": [
+          "undercover-otter"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }

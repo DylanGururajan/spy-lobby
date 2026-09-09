@@ -3,6 +3,7 @@
     "rules": "firestore.rules"
   },
   "hosting": {
+    "target": "undercover-otter",
     "public": "dist",
     "ignore": [
       "firebase.json",
