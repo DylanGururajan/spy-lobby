@@ -1,0 +1,19 @@
+{
+  "short_name": "Blend In",
+  "name": "Blend In — Social Deduction Game",
+  "description": "A friends-only social deduction word game.",
+  "icons": [
+    {
+      "src": "/icon-1024.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "id": "/",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#030711",
+  "background_color": "#030711"
+}
