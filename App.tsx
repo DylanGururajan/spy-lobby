@@ -119,7 +119,7 @@ export default function App() {
             </View>
             <Text style={styles.eyebrow}>SOCIAL DEDUCTION</Text>
             <Text style={styles.title}>UNDERCOVER OTTER</Text>
-            <Text style={styles.subtitle}>One word. One otter. Trust no one.</Text>
+            <Text style={styles.subtitle}>One word. One otter.</Text>
           </View>
           <View style={styles.homeActions}>
             <PrimaryButton label="Make lobby" onPress={() => navigate('create')} />
