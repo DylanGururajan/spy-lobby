@@ -16,7 +16,7 @@ describe('createRoundAssignment', () => {
     expect(() => createRoundAssignment(['one', 'two'], 'places')).toThrow('At least 3 players');
   });
 
-  it('assigns one player as spy and one word from the chosen list', () => {
+  it('assigns one player as the undercover otter and one word from the chosen list', () => {
     const assignment = createRoundAssignment(['one', 'two', 'three'], 'animals', () => 0);
     expect(assignment).toEqual({ spyPlayerId: 'one', secretWord: 'Bear' });
   });

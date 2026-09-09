@@ -1,6 +1,6 @@
-# Blend In
+# Undercover Otter
 
-A lightweight social-deduction lobby built with Expo, React Native, TypeScript, Firebase Authentication, and Cloud Firestore. One player is the spy; everyone else receives the same location.
+A lightweight social-deduction lobby built with Expo, React Native, TypeScript, Firebase Authentication, and Cloud Firestore. One player is the undercover otter; everyone else receives the same location.
 
 ## Current MVP
 
@@ -8,7 +8,7 @@ A lightweight social-deduction lobby built with Expo, React Native, TypeScript, 
 - Create or join a six-character room
 - Choose between starter word lists and change the selection before the game starts
 - Synchronize lobby players in real time
-- Let the host randomly select a secret word and spy
+- Let the host randomly select a secret word and undercover otter
 - Privately reveal each player's role and show the round's possible words
 - Mark rooms for expiration after six hours
 

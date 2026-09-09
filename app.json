@@ -1,24 +1,22 @@
 {
   "expo": {
-    "name": "Blend In",
-    "slug": "spy-lobby",
+    "name": "Undercover Otter",
+    "slug": "undercover-otter",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.delon.blendin"
+      "bundleIdentifier": "com.delon.undercoverotter"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#030711",
+        "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.delon.blendin"
+      "package": "com.delon.undercoverotter"
     },
     "web": {
       "bundler": "metro",

@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -113,10 +114,12 @@ export default function App() {
       return (
         <Screen>
           <View style={styles.homeHero}>
-            <View style={styles.logoMark}><Text style={styles.logoMarkText}>?</Text></View>
+            <View style={styles.logoMark}>
+              <Image accessibilityLabel="Undercover Otter detective logo" resizeMode="contain" source={require('./assets/otter-detective.png')} style={styles.logoImage} />
+            </View>
             <Text style={styles.eyebrow}>SOCIAL DEDUCTION</Text>
-            <Text style={styles.title}>BLEND IN</Text>
-            <Text style={styles.subtitle}>One word. One spy. Trust no one.</Text>
+            <Text style={styles.title}>UNDERCOVER OTTER</Text>
+            <Text style={styles.subtitle}>One word. One otter. Trust no one.</Text>
           </View>
           <View style={styles.homeActions}>
             <PrimaryButton label="Make lobby" onPress={() => navigate('create')} />
@@ -182,7 +185,7 @@ export default function App() {
   const selectedWordList = getWordList(lobby.room.wordListId);
 
   if (lobby.room.status === RoomStatus.Playing) {
-    const isSpy = lobby.room.spyPlayerId === session.playerId;
+    const isOtter = lobby.room.spyPlayerId === session.playerId;
     return (
       <Screen alignTop>
         <RoomCodeHeader code={session.roomCode} />
@@ -193,9 +196,9 @@ export default function App() {
         <Pressable accessibilityRole="button" onPress={() => setRoleRevealed((value) => !value)} style={({ pressed }) => [styles.roleCard, roleRevealed && styles.roleCardRevealed, pressed && styles.pressed]}>
           {roleRevealed ? (
             <>
-              <Text style={styles.roleKicker}>{isSpy ? 'YOUR ROLE' : 'YOUR SECRET WORD'}</Text>
-              <Text style={[styles.roleText, isSpy && styles.spyText]}>{isSpy ? 'SPY' : lobby.room.location}</Text>
-              <Text style={styles.roleHint}>{isSpy ? 'You do not know the word. Blend in and figure it out.' : 'Ask subtle questions and uncover the spy.'}</Text>
+              <Text style={styles.roleKicker}>{isOtter ? 'YOUR ROLE' : 'YOUR SECRET WORD'}</Text>
+              <Text style={[styles.roleText, isOtter && styles.otterText]}>{isOtter ? 'OTTER' : lobby.room.location}</Text>
+              <Text style={styles.roleHint}>{isOtter ? 'You do not know the word. Stay undercover and figure it out.' : 'Ask subtle questions and uncover the otter.'}</Text>
               <Text style={styles.tapAgain}>Tap again to hide</Text>
             </>
           ) : (
@@ -369,10 +372,10 @@ const styles = StyleSheet.create({
   screenTop: { justifyContent: 'flex-start' },
   content: { alignSelf: 'center', gap: 22, maxWidth: 580, width: '100%' },
   homeHero: { alignItems: 'center', gap: 10, paddingVertical: 34 },
-  logoMark: { alignItems: 'center', backgroundColor: colors.blue, borderRadius: 24, height: 74, justifyContent: 'center', marginBottom: 14, shadowColor: colors.blue, shadowOpacity: 0.45, shadowRadius: 24, width: 74 },
-  logoMarkText: { color: '#FFFFFF', fontSize: 42, fontWeight: '900' },
+  logoMark: { alignItems: 'center', height: 158, justifyContent: 'center', marginBottom: 8, shadowColor: colors.blue, shadowOpacity: 0.35, shadowRadius: 28, width: 158 },
+  logoImage: { height: '100%', width: '100%' },
   eyebrow: { color: colors.blueLight, fontSize: 11, fontWeight: '900', letterSpacing: 2 },
-  title: { color: colors.text, fontSize: 52, fontWeight: '900', letterSpacing: -1.5, textAlign: 'center' },
+  title: { color: colors.text, fontSize: 44, fontWeight: '900', letterSpacing: -1.5, lineHeight: 49, textAlign: 'center' },
   pageTitle: { color: colors.text, fontSize: 36, fontWeight: '900', letterSpacing: -1 },
   subtitle: { color: colors.muted, fontSize: 16, lineHeight: 23, textAlign: 'center' },
   pageHeading: { gap: 8 },
@@ -430,7 +433,7 @@ const styles = StyleSheet.create({
   roleCardRevealed: { backgroundColor: '#09182D', borderColor: colors.blue },
   roleKicker: { color: colors.blueLight, fontSize: 11, fontWeight: '900', letterSpacing: 1.8 },
   roleText: { color: '#FFFFFF', fontSize: 42, fontWeight: '900', textAlign: 'center' },
-  spyText: { color: '#FF6075', fontSize: 56, letterSpacing: 4 },
+  otterText: { color: '#FFB83D', fontSize: 56, letterSpacing: 4 },
   roleHint: { color: '#9DADC3', fontSize: 15, lineHeight: 22, maxWidth: 330, textAlign: 'center' },
   tapAgain: { color: '#56708F', fontSize: 11, fontWeight: '800', marginTop: 8 },
   hiddenIcon: { color: colors.blueLight, fontSize: 72, fontWeight: '300' },

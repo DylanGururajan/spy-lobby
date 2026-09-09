@@ -1,13 +1,19 @@
 {
-  "short_name": "Blend In",
-  "name": "Blend In — Social Deduction Game",
-  "description": "A friends-only social deduction word game.",
+  "short_name": "Undercover Otter",
+  "name": "Undercover Otter — Social Deduction Game",
+  "description": "Find the undercover otter in this friends-only social deduction game.",
   "icons": [
     {
-      "src": "/icon-1024.png",
-      "sizes": "1024x1024",
+      "src": "/icon-192.png",
+      "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ],
   "id": "/",
