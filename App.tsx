@@ -17,7 +17,7 @@ import {
 import { LobbySnapshot, RoomStatus } from './src/domain/game';
 import { DEFAULT_WORD_LIST_ID, getWordList, WORD_LISTS } from './src/domain/locations';
 import { isFirebaseConfigured } from './src/firebase/config';
-import { createRoom, endRound, joinRoom, startRound, subscribeToLobby, updateRoomSettings } from './src/services/lobby';
+import { createRoom, endRound, joinRoom, leaveRoom as removePlayerFromRoom, startRound, subscribeToLobby, updateRoomSettings } from './src/services/lobby';
 
 type Session = { roomCode: string; playerId: string };
 type EntryScreen = 'home' | 'create' | 'join';
@@ -52,6 +52,17 @@ export default function App() {
   }, [session]);
 
   useEffect(() => setRoleRevealed(false), [lobby?.room.status]);
+
+  useEffect(() => {
+    if (!session || Platform.OS !== 'web') return;
+    // Browsers may cancel async work during shutdown. Guaranteed crash/lost-network
+    // presence requires a server-backed mechanism such as RTDB onDisconnect.
+    const handlePageHide = (event: PageTransitionEvent) => {
+      if (!event.persisted) void removePlayerFromRoom(session.roomCode, session.playerId);
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    return () => window.removeEventListener('pagehide', handlePageHide);
+  }, [session]);
 
   const currentPlayer = useMemo(
     () => lobby?.players.find((player) => player.id === session?.playerId),
@@ -100,13 +111,22 @@ export default function App() {
     setEntryScreen(screen);
   }
 
-  function leaveRoom() {
-    setSession(null);
-    setLobby(null);
-    setEditingSettings(false);
-    setRoleRevealed(false);
+  async function leaveRoom() {
+    if (!session || busy) return;
+    setBusy(true);
     setError(null);
-    setEntryScreen('home');
+    try {
+      await removePlayerFromRoom(session.roomCode, session.playerId);
+      setSession(null);
+      setLobby(null);
+      setEditingSettings(false);
+      setRoleRevealed(false);
+      setEntryScreen('home');
+    } catch (cause) {
+      setError(readableError(cause));
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (!session) {
@@ -189,6 +209,7 @@ export default function App() {
     return (
       <Screen alignTop>
         <RoomCodeHeader code={session.roomCode} />
+        <RoundPlayers players={lobby.players} startingPlayerId={lobby.room.startingPlayerId} />
         <View style={styles.gameIntro}>
           <Text style={styles.sectionTitle}>Your assigned role</Text>
           <Text style={styles.smallMuted}>Tap the card when no one else is looking.</Text>
@@ -227,7 +248,7 @@ export default function App() {
         ) : null}
         {busy ? <ActivityIndicator color="#4C9AFF" /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
-        <SecondaryButton label="Leave game" onPress={leaveRoom} />
+        <SecondaryButton disabled={busy} label={busy ? 'Leaving…' : 'Leave game'} onPress={() => { void leaveRoom(); }} />
       </Screen>
     );
   }
@@ -284,7 +305,7 @@ export default function App() {
         ) : <View style={styles.waitingBox}><ActivityIndicator color="#4C9AFF" /><Text style={styles.waiting}>Waiting for the host to start…</Text></View>}
         {error ? <Text style={styles.error}>{error}</Text> : null}
       </View>
-      <TextButton label="Leave lobby" onPress={leaveRoom} />
+      <TextButton disabled={busy} label={busy ? 'Leaving…' : 'Leave lobby'} onPress={() => { void leaveRoom(); }} />
     </Screen>
   );
 }
@@ -309,6 +330,30 @@ function PageHeading({ eyebrow, title, subtitle }: { eyebrow: string; title: str
 
 function RoomCodeHeader({ code, shareHint = false }: { code: string; shareHint?: boolean }) {
   return <View style={styles.roomHeader}><Text style={styles.eyebrow}>LOBBY CODE</Text><Text selectable style={styles.roomCode}>{code}</Text>{shareHint ? <Text style={styles.subtitle}>Share this code with your friends.</Text> : null}</View>;
+}
+
+function RoundPlayers({ players, startingPlayerId }: { players: LobbySnapshot['players']; startingPlayerId: string | null }) {
+  return (
+    <View style={styles.roundPlayers}>
+      <Text style={styles.roundPlayersLabel}>PLAYERS</Text>
+      <View style={styles.roundPlayerList}>
+        {players.map((player) => {
+          const startsQuestioning = player.id === startingPlayerId;
+          return (
+            <View
+              accessible
+              accessibilityLabel={`${player.name}${startsQuestioning ? ', starts the questioning' : ''}`}
+              key={player.id}
+              style={[styles.roundPlayerChip, startsQuestioning && styles.roundPlayerChipStarter]}
+            >
+              <Text style={styles.roundPlayerName}>{player.name}</Text>
+              {startsQuestioning ? <View style={styles.starterBadge}><Text style={styles.starterBadgeText}>s</Text></View> : null}
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
 }
 
 function NameInput({ name, setName }: { name: string; setName: (value: string) => void }) {
@@ -413,6 +458,14 @@ const styles = StyleSheet.create({
   loadingText: { color: colors.muted, textAlign: 'center' },
   roomHeader: { alignItems: 'center', gap: 8, paddingTop: 16 },
   roomCode: { color: '#FFFFFF', fontSize: 45, fontWeight: '900', letterSpacing: 9, textShadowColor: colors.blue, textShadowRadius: 22 },
+  roundPlayers: { alignItems: 'center', gap: 9 },
+  roundPlayersLabel: { color: colors.muted, fontSize: 10, fontWeight: '900', letterSpacing: 1.4 },
+  roundPlayerList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
+  roundPlayerChip: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 999, borderWidth: 1, flexDirection: 'row', gap: 7, paddingHorizontal: 12, paddingVertical: 8 },
+  roundPlayerChipStarter: { backgroundColor: '#0A1A31', borderColor: colors.blue },
+  roundPlayerName: { color: '#E9F1FC', fontSize: 14, fontWeight: '800' },
+  starterBadge: { alignItems: 'center', backgroundColor: colors.blue, borderRadius: 999, height: 20, justifyContent: 'center', width: 20 },
+  starterBadgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
   settingsSummary: { alignItems: 'center', backgroundColor: '#07101D', borderColor: colors.border, borderRadius: 12, borderWidth: 1, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12 },
   settingsLabel: { color: colors.muted, fontSize: 10, fontWeight: '900', letterSpacing: 1.4 },
   settingsValue: { color: colors.blueLight, fontSize: 14, fontWeight: '900' },

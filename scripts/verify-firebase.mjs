@@ -63,6 +63,7 @@ try {
     wordListId: 'places',
     location: null,
     spyPlayerId: null,
+    startingPlayerId: null,
   });
   stage = 'create host player';
   await setDoc(doc(hostRoomRef, 'players', hostPlayerId), { name: 'Verification Host', ownerId: hostUserId, joinedAt: serverTimestamp() });
@@ -91,20 +92,40 @@ try {
   if (!unauthorizedUpdateRejected) throw new Error('A non-host was able to change room settings.');
 
   stage = 'host starts game';
-  await updateDoc(hostRoomRef, { status: 'playing', location: 'Airport', spyPlayerId: guestPlayerId });
+  await updateDoc(hostRoomRef, { status: 'playing', location: 'Airport', spyPlayerId: guestPlayerId, startingPlayerId: hostPlayerId });
   stage = 'guest observes game';
   const startedRoom = await getDoc(guestRoomRef);
   if (startedRoom.data()?.status !== 'playing') throw new Error('Guest did not observe the host game update.');
 
   stage = 'host ends game';
-  await updateDoc(hostRoomRef, { status: 'lobby', location: null, spyPlayerId: null });
+  await updateDoc(hostRoomRef, { status: 'lobby', location: null, spyPlayerId: null, startingPlayerId: null });
   stage = 'guest observes lobby reset';
   const resetRoom = await getDoc(guestRoomRef);
-  if (resetRoom.data()?.status !== 'lobby' || resetRoom.data()?.location !== null || resetRoom.data()?.spyPlayerId !== null) {
+  if (resetRoom.data()?.status !== 'lobby' || resetRoom.data()?.location !== null || resetRoom.data()?.spyPlayerId !== null || resetRoom.data()?.startingPlayerId !== null) {
     throw new Error('Guest did not observe the lobby reset.');
   }
   const retainedPlayerCount = (await getDocs(collection(guestRoomRef, 'players'))).size;
   if (retainedPlayerCount !== playerCount) throw new Error('Ending the game did not preserve all players.');
+
+  stage = 'transfer host to another player with the same anonymous identity';
+  await updateDoc(hostRoomRef, { hostId: sharedIdentityPlayerId, hostUserId });
+  await deleteDoc(doc(hostRoomRef, 'players', hostPlayerId));
+  hostPlayerId = undefined;
+
+  stage = 'transfer host to independent guest';
+  await updateDoc(hostRoomRef, { hostId: guestPlayerId, hostUserId: guestUserId });
+  await deleteDoc(doc(hostRoomRef, 'players', sharedIdentityPlayerId));
+  sharedIdentityPlayerId = undefined;
+
+  stage = 'new host updates room';
+  await updateDoc(guestRoomRef, { wordListId: 'animals' });
+  let formerHostUpdateRejected = false;
+  try {
+    await updateDoc(hostRoomRef, { wordListId: 'places' });
+  } catch (error) {
+    formerHostUpdateRejected = error?.code === 'permission-denied';
+  }
+  if (!formerHostUpdateRejected) throw new Error('The former host retained room controls after transfer.');
 
   console.log(JSON.stringify({
     ok: true,
@@ -117,6 +138,8 @@ try {
     hostUpdateObserved: true,
     endGameObserved: true,
     retainedPlayerCount,
+    hostTransferObserved: true,
+    formerHostUpdateRejected: true,
   }, null, 2));
 } catch (error) {
   console.error(`Firebase verification failed during: ${stage}`);
@@ -125,6 +148,7 @@ try {
   if (guestPlayerId) await deleteDoc(doc(guestDb, 'rooms', roomCode, 'players', guestPlayerId)).catch(() => undefined);
   if (sharedIdentityPlayerId) await deleteDoc(doc(hostDb, 'rooms', roomCode, 'players', sharedIdentityPlayerId)).catch(() => undefined);
   if (hostPlayerId) await deleteDoc(doc(hostDb, 'rooms', roomCode, 'players', hostPlayerId)).catch(() => undefined);
+  if (guestUserId) await deleteDoc(doc(guestDb, 'rooms', roomCode)).catch(() => undefined);
   if (hostUserId) await deleteDoc(doc(hostDb, 'rooms', roomCode)).catch(() => undefined);
   await Promise.all([deleteApp(hostApp), deleteApp(guestApp)]);
 }

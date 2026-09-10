@@ -3,12 +3,19 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     match /rooms/{roomCode} {
+      function unchangedHost() {
+        return request.resource.data.hostUserId == resource.data.hostUserId
+          && request.resource.data.hostId == resource.data.hostId;
+      }
+      function validHostTransfer() {
+        return request.resource.data.hostId != resource.data.hostId
+          && get(/databases/$(database)/documents/rooms/$(roomCode)/players/$(request.resource.data.hostId)).data.ownerId == request.resource.data.hostUserId;
+      }
       allow create: if signedIn() && request.resource.data.hostUserId == request.auth.uid;
       allow read: if signedIn();
       allow update: if signedIn()
         && resource.data.hostUserId == request.auth.uid
-        && request.resource.data.hostUserId == resource.data.hostUserId
-        && request.resource.data.hostId == resource.data.hostId;
+        && (unchangedHost() || validHostTransfer());
       allow delete: if signedIn() && resource.data.hostUserId == request.auth.uid;
       match /players/{playerId} {
         allow read: if signedIn();

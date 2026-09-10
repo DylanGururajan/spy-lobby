@@ -8,6 +8,7 @@ A lightweight social-deduction lobby built with Expo, React Native, TypeScript, 
 - Create or join a six-character room
 - Choose between starter word lists and change the selection before the game starts
 - Synchronize lobby players in real time
+- Remove players when they leave and promote the next player if the host exits
 - Let the host randomly select a secret word and undercover otter
 - Privately reveal each player's role and show the round's possible words
 - Mark rooms for expiration after six hours
@@ -34,6 +35,8 @@ npm run firebase:verify
 The `EXPO_PUBLIC_` Firebase values identify the client project and are not server secrets. Access is controlled by Authentication and Firestore Security Rules.
 
 Rooms include an `expiresAt` timestamp. Optionally configure a Firestore TTL policy on that field for the `rooms` collection group.
+
+On web, leaving through the UI reliably removes the player. Closing or navigating away from the page triggers the same cleanup through `pagehide`, but abrupt browser termination or network loss can interrupt that request. Guaranteed presence would require Firebase Realtime Database `onDisconnect` plus backend synchronization.
 
 ## Verification
 

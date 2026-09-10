@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createRoundAssignment } from './game';
+import { chooseNextHost, createRoundAssignment, type Player } from './game';
 import { chooseRandomWord, getWordList, WORD_LISTS } from './locations';
 import { generateRoomCode } from './room-code';
 
@@ -18,7 +18,29 @@ describe('createRoundAssignment', () => {
 
   it('assigns one player as the undercover otter and one word from the chosen list', () => {
     const assignment = createRoundAssignment(['one', 'two', 'three'], 'animals', () => 0);
-    expect(assignment).toEqual({ spyPlayerId: 'one', secretWord: 'Bear' });
+    expect(assignment).toEqual({ spyPlayerId: 'one', secretWord: 'Bear', startingPlayerId: 'one' });
+  });
+
+  it('randomly assigns a player to start the questioning', () => {
+    const rolls = [0, 0, 0.999];
+    const assignment = createRoundAssignment(['one', 'two', 'three'], 'animals', () => rolls.shift() ?? 0);
+    expect(assignment.startingPlayerId).toBe('three');
+  });
+});
+
+describe('chooseNextHost', () => {
+  const players: Player[] = [
+    { id: 'host', name: 'Host', joinedAt: 1 },
+    { id: 'second', name: 'Second', joinedAt: 2 },
+    { id: 'third', name: 'Third', joinedAt: 3 },
+  ];
+
+  it('promotes the next player in join order', () => {
+    expect(chooseNextHost(players, 'host')?.id).toBe('second');
+  });
+
+  it('returns null when nobody remains', () => {
+    expect(chooseNextHost(players.slice(0, 1), 'host')).toBeNull();
   });
 });
 
