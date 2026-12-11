@@ -7,6 +7,7 @@ import {
   getDoc,
   getDocs,
   getFirestore,
+  onSnapshot,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -41,6 +42,27 @@ let hostPlayerId;
 let sharedIdentityPlayerId;
 let guestPlayerId;
 let stage = 'authenticate clients';
+const listenerUnsubscribes = [];
+
+function waitForSnapshot(subscribe, predicate, description, timeoutMs = 10_000) {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      unsubscribe();
+      reject(new Error(`Timed out waiting for ${description}.`));
+    }, timeoutMs);
+    const unsubscribe = subscribe((snapshot) => {
+      if (!predicate(snapshot)) return;
+      clearTimeout(timeout);
+      unsubscribe();
+      resolve(snapshot);
+    }, (error) => {
+      clearTimeout(timeout);
+      unsubscribe();
+      reject(error);
+    });
+    listenerUnsubscribes.push(unsubscribe);
+  });
+}
 
 try {
   hostUserId = (await signInAnonymously(hostAuth)).user.uid;
@@ -58,6 +80,7 @@ try {
     hostId: hostPlayerId,
     hostUserId,
     status: 'lobby',
+    roundId: 0,
     createdAt: serverTimestamp(),
     expiresAt: Timestamp.fromMillis(Date.now() + 60_000),
     wordListId: 'places',
@@ -66,21 +89,26 @@ try {
     startingPlayerId: null,
   });
   stage = 'create host player';
-  await setDoc(doc(hostRoomRef, 'players', hostPlayerId), { name: 'Verification Host', ownerId: hostUserId, joinedAt: serverTimestamp() });
+  await setDoc(doc(hostRoomRef, 'players', hostPlayerId), { name: 'Verification Host', ownerId: hostUserId, joinedAt: serverTimestamp(), acknowledgedRoundId: 0 });
 
   // A separate game participant must not replace the first one even if the
   // browser happens to reuse the same anonymous-auth identity.
   stage = 'create second player with shared identity';
-  await setDoc(doc(hostRoomRef, 'players', sharedIdentityPlayerId), { name: 'Same Identity Player', ownerId: hostUserId, joinedAt: serverTimestamp() });
+  await setDoc(doc(hostRoomRef, 'players', sharedIdentityPlayerId), { name: 'Same Identity Player', ownerId: hostUserId, joinedAt: serverTimestamp(), acknowledgedRoundId: 0 });
 
   stage = 'guest reads room';
   const roomSeenByGuest = await getDoc(guestRoomRef);
   if (!roomSeenByGuest.exists()) throw new Error('Guest could not read the host room.');
 
   stage = 'create independent guest player';
-  await setDoc(doc(guestRoomRef, 'players', guestPlayerId), { name: 'Verification Guest', ownerId: guestUserId, joinedAt: serverTimestamp() });
-  stage = 'read player count';
-  const playerCount = (await getDocs(collection(hostRoomRef, 'players'))).size;
+  const hostSeesAllPlayers = waitForSnapshot(
+    (next, error) => onSnapshot(collection(hostRoomRef, 'players'), next, error),
+    (snapshot) => snapshot.size === 3,
+    'the host player listener to see all players',
+  );
+  await setDoc(doc(guestRoomRef, 'players', guestPlayerId), { name: 'Verification Guest', ownerId: guestUserId, joinedAt: serverTimestamp(), acknowledgedRoundId: 0 });
+  stage = 'host listener sees player count';
+  const playerCount = (await hostSeesAllPlayers).size;
   if (playerCount !== 3) throw new Error(`Expected 3 players, found ${playerCount}.`);
 
   let unauthorizedUpdateRejected = false;
@@ -91,11 +119,25 @@ try {
   }
   if (!unauthorizedUpdateRejected) throw new Error('A non-host was able to change room settings.');
 
+  const guestSeesRound = waitForSnapshot(
+    (next, error) => onSnapshot(guestRoomRef, next, error),
+    (snapshot) => snapshot.data()?.status === 'playing' && snapshot.data()?.roundId === 1,
+    'the guest room listener to receive round 1',
+  );
   stage = 'host starts game';
-  await updateDoc(hostRoomRef, { status: 'playing', location: 'Airport', spyPlayerId: guestPlayerId, startingPlayerId: hostPlayerId });
-  stage = 'guest observes game';
-  const startedRoom = await getDoc(guestRoomRef);
+  await updateDoc(hostRoomRef, { status: 'playing', roundId: 1, location: 'Airport', spyPlayerId: guestPlayerId, startingPlayerId: hostPlayerId });
+  stage = 'guest listener observes game';
+  const startedRoom = await guestSeesRound;
   if (startedRoom.data()?.status !== 'playing') throw new Error('Guest did not observe the host game update.');
+
+  const hostSeesAcknowledgment = waitForSnapshot(
+    (next, error) => onSnapshot(doc(hostRoomRef, 'players', guestPlayerId), next, error),
+    (snapshot) => snapshot.data()?.acknowledgedRoundId === 1,
+    'the host listener to receive the guest acknowledgment',
+  );
+  stage = 'guest acknowledges round';
+  await updateDoc(doc(guestRoomRef, 'players', guestPlayerId), { acknowledgedRoundId: 1 });
+  await hostSeesAcknowledgment;
 
   stage = 'host ends game';
   await updateDoc(hostRoomRef, { status: 'lobby', location: null, spyPlayerId: null, startingPlayerId: null });
@@ -136,6 +178,8 @@ try {
     guestRead: true,
     guestWriteRejected: true,
     hostUpdateObserved: true,
+    realtimeListenerObserved: true,
+    roundAcknowledgmentObserved: true,
     endGameObserved: true,
     retainedPlayerCount,
     hostTransferObserved: true,
@@ -145,6 +189,7 @@ try {
   console.error(`Firebase verification failed during: ${stage}`);
   throw error;
 } finally {
+  listenerUnsubscribes.forEach((unsubscribe) => unsubscribe());
   if (guestPlayerId) await deleteDoc(doc(guestDb, 'rooms', roomCode, 'players', guestPlayerId)).catch(() => undefined);
   if (sharedIdentityPlayerId) await deleteDoc(doc(hostDb, 'rooms', roomCode, 'players', sharedIdentityPlayerId)).catch(() => undefined);
   if (hostPlayerId) await deleteDoc(doc(hostDb, 'rooms', roomCode, 'players', hostPlayerId)).catch(() => undefined);

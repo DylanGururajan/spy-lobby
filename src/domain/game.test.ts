@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { chooseNextHost, createRoundAssignment, type Player } from './game';
+import { chooseNextHost, createRoundAssignment, roomTransitionSequence, RoomStatus, type Player } from './game';
 import { chooseRandomWord, getWordList, WORD_LISTS } from './locations';
 import { generateRoomCode } from './room-code';
 
@@ -30,9 +30,9 @@ describe('createRoundAssignment', () => {
 
 describe('chooseNextHost', () => {
   const players: Player[] = [
-    { id: 'host', name: 'Host', joinedAt: 1 },
-    { id: 'second', name: 'Second', joinedAt: 2 },
-    { id: 'third', name: 'Third', joinedAt: 3 },
+    { id: 'host', name: 'Host', joinedAt: 1, acknowledgedRoundId: 0 },
+    { id: 'second', name: 'Second', joinedAt: 2, acknowledgedRoundId: 0 },
+    { id: 'third', name: 'Third', joinedAt: 3, acknowledgedRoundId: 0 },
   ];
 
   it('promotes the next player in join order', () => {
@@ -41,6 +41,17 @@ describe('chooseNextHost', () => {
 
   it('returns null when nobody remains', () => {
     expect(chooseNextHost(players.slice(0, 1), 'host')).toBeNull();
+  });
+});
+
+describe('roomTransitionSequence', () => {
+  it('orders each start and end transition monotonically', () => {
+    expect([
+      roomTransitionSequence(0, RoomStatus.Lobby),
+      roomTransitionSequence(1, RoomStatus.Playing),
+      roomTransitionSequence(1, RoomStatus.Lobby),
+      roomTransitionSequence(2, RoomStatus.Playing),
+    ]).toEqual([0, 1, 2, 3]);
   });
 });
 

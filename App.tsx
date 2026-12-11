@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -17,7 +18,7 @@ import {
 import { LobbySnapshot, RoomStatus } from './src/domain/game';
 import { DEFAULT_WORD_LIST_ID, getWordList, WORD_LISTS } from './src/domain/locations';
 import { isFirebaseConfigured } from './src/firebase/config';
-import { createRoom, endRound, joinRoom, leaveRoom as removePlayerFromRoom, startRound, subscribeToLobby, updateRoomSettings } from './src/services/lobby';
+import { acknowledgeRound, createRoom, endRound, joinRoom, leaveRoom as removePlayerFromRoom, startRound, subscribeToLobby, updateRoomSettings, type LobbyConnectionState } from './src/services/lobby';
 
 type Session = { roomCode: string; playerId: string };
 type EntryScreen = 'home' | 'create' | 'join';
@@ -33,10 +34,12 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [roleRevealed, setRoleRevealed] = useState(false);
+  const [connectionState, setConnectionState] = useState<LobbyConnectionState>('connecting');
 
   useEffect(() => {
     if (!session) return;
-    return subscribeToLobby(
+    let lastAcknowledgedRoundId = 0;
+    const subscription = subscribeToLobby(
       session.roomCode,
       (nextLobby) => {
         if (!nextLobby) {
@@ -46,9 +49,36 @@ export default function App() {
           return;
         }
         setLobby(nextLobby);
+        if (nextLobby.room.status === RoomStatus.Playing && nextLobby.room.roundId > lastAcknowledgedRoundId) {
+          lastAcknowledgedRoundId = nextLobby.room.roundId;
+          void acknowledgeRound(session.roomCode, session.playerId, nextLobby.room.roundId)
+            .catch((cause) => setError(readableError(cause)));
+        }
       },
       (cause) => setError(readableError(cause)),
+      setConnectionState,
     );
+    // Firestore normally repairs its own stream, but an explicit authoritative
+    // read prevents a suspended mobile browser from showing an old round forever.
+    const watchdog = setInterval(() => { void subscription.refresh(); }, 5000);
+    const refresh = () => { void subscription.refresh(); };
+    const refreshWhenVisible = () => { if (document.visibilityState === 'visible') refresh(); };
+    const appStateSubscription = Platform.OS === 'web'
+      ? null
+      : AppState.addEventListener('change', (state) => { if (state === 'active') refresh(); });
+    if (Platform.OS === 'web') {
+      window.addEventListener('online', refresh);
+      document.addEventListener('visibilitychange', refreshWhenVisible);
+    }
+    return () => {
+      clearInterval(watchdog);
+      appStateSubscription?.remove();
+      if (Platform.OS === 'web') {
+        window.removeEventListener('online', refresh);
+        document.removeEventListener('visibilitychange', refreshWhenVisible);
+      }
+      subscription.unsubscribe();
+    };
   }, [session]);
 
   useEffect(() => setRoleRevealed(false), [lobby?.room.status]);
@@ -206,10 +236,13 @@ export default function App() {
 
   if (lobby.room.status === RoomStatus.Playing) {
     const isOtter = lobby.room.spyPlayerId === session.playerId;
+    const acknowledgedPlayers = lobby.players.filter((player) => player.acknowledgedRoundId >= lobby.room.roundId).length;
     return (
       <Screen alignTop>
         <RoomCodeHeader code={session.roomCode} />
+        <ConnectionStatus state={connectionState} />
         <RoundPlayers players={lobby.players} startingPlayerId={lobby.room.startingPlayerId} />
+        {isHost ? <Text style={styles.deliveryStatus}>Round received by {acknowledgedPlayers} of {lobby.players.length} players</Text> : null}
         <View style={styles.gameIntro}>
           <Text style={styles.sectionTitle}>Your assigned role</Text>
           <Text style={styles.smallMuted}>Tap the card when no one else is looking.</Text>
@@ -276,6 +309,7 @@ export default function App() {
   return (
     <Screen alignTop>
       <RoomCodeHeader code={session.roomCode} shareHint />
+      <ConnectionStatus state={connectionState} />
       <View style={styles.settingsSummary}>
         <Text style={styles.settingsLabel}>WORD LIST</Text>
         <Text style={styles.settingsValue}>{selectedWordList.name}</Text>
@@ -330,6 +364,12 @@ function PageHeading({ eyebrow, title, subtitle }: { eyebrow: string; title: str
 
 function RoomCodeHeader({ code, shareHint = false }: { code: string; shareHint?: boolean }) {
   return <View style={styles.roomHeader}><Text style={styles.eyebrow}>LOBBY CODE</Text><Text selectable style={styles.roomCode}>{code}</Text>{shareHint ? <Text style={styles.subtitle}>Share this code with your friends.</Text> : null}</View>;
+}
+
+function ConnectionStatus({ state }: { state: LobbyConnectionState }) {
+  if (state === 'live') return null;
+  const label = state === 'offline' ? 'Offline — waiting for a connection' : state === 'connecting' ? 'Connecting to lobby…' : 'Reconnecting to lobby…';
+  return <View style={styles.connectionBanner}><ActivityIndicator color="#64A7FF" size="small" /><Text style={styles.connectionText}>{label}</Text></View>;
 }
 
 function RoundPlayers({ players, startingPlayerId }: { players: LobbySnapshot['players']; startingPlayerId: string | null }) {
@@ -458,6 +498,9 @@ const styles = StyleSheet.create({
   loadingText: { color: colors.muted, textAlign: 'center' },
   roomHeader: { alignItems: 'center', gap: 8, paddingTop: 16 },
   roomCode: { color: '#FFFFFF', fontSize: 45, fontWeight: '900', letterSpacing: 9, textShadowColor: colors.blue, textShadowRadius: 22 },
+  connectionBanner: { alignItems: 'center', alignSelf: 'center', backgroundColor: '#0A1A31', borderColor: '#244B79', borderRadius: 999, borderWidth: 1, flexDirection: 'row', gap: 8, paddingHorizontal: 13, paddingVertical: 8 },
+  connectionText: { color: colors.blueLight, fontSize: 12, fontWeight: '800' },
+  deliveryStatus: { color: colors.muted, fontSize: 12, fontWeight: '700', textAlign: 'center' },
   roundPlayers: { alignItems: 'center', gap: 9 },
   roundPlayersLabel: { color: colors.muted, fontSize: 10, fontWeight: '900', letterSpacing: 1.4 },
   roundPlayerList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
