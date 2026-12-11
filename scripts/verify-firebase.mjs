@@ -41,6 +41,7 @@ let guestUserId;
 let hostPlayerId;
 let sharedIdentityPlayerId;
 let guestPlayerId;
+let kickTargetPlayerId;
 let stage = 'authenticate clients';
 const listenerUnsubscribes = [];
 
@@ -73,6 +74,7 @@ try {
   hostPlayerId = doc(collection(hostRoomRef, 'players')).id;
   sharedIdentityPlayerId = doc(collection(hostRoomRef, 'players')).id;
   guestPlayerId = doc(collection(guestRoomRef, 'players')).id;
+  kickTargetPlayerId = doc(collection(guestRoomRef, 'players')).id;
 
   stage = 'create room';
   await setDoc(hostRoomRef, {
@@ -100,16 +102,35 @@ try {
   const roomSeenByGuest = await getDoc(guestRoomRef);
   if (!roomSeenByGuest.exists()) throw new Error('Guest could not read the host room.');
 
-  stage = 'create independent guest player';
+  stage = 'create independent guest players';
   const hostSeesAllPlayers = waitForSnapshot(
     (next, error) => onSnapshot(collection(hostRoomRef, 'players'), next, error),
-    (snapshot) => snapshot.size === 3,
+    (snapshot) => snapshot.size === 4,
     'the host player listener to see all players',
   );
   await setDoc(doc(guestRoomRef, 'players', guestPlayerId), { name: 'Verification Guest', ownerId: guestUserId, joinedAt: serverTimestamp(), acknowledgedRoundId: 0 });
+  await setDoc(doc(guestRoomRef, 'players', kickTargetPlayerId), { name: 'Kick Target', ownerId: guestUserId, joinedAt: serverTimestamp(), acknowledgedRoundId: 0 });
   stage = 'host listener sees player count';
-  const playerCount = (await hostSeesAllPlayers).size;
-  if (playerCount !== 3) throw new Error(`Expected 3 players, found ${playerCount}.`);
+  const joinedPlayerCount = (await hostSeesAllPlayers).size;
+  if (joinedPlayerCount !== 4) throw new Error(`Expected 4 players, found ${joinedPlayerCount}.`);
+
+  let unauthorizedKickRejected = false;
+  try {
+    await deleteDoc(doc(guestRoomRef, 'players', hostPlayerId));
+  } catch (error) {
+    unauthorizedKickRejected = error?.code === 'permission-denied';
+  }
+  if (!unauthorizedKickRejected) throw new Error('A non-host was able to remove another player.');
+
+  const hostSeesKick = waitForSnapshot(
+    (next, error) => onSnapshot(collection(hostRoomRef, 'players'), next, error),
+    (snapshot) => snapshot.size === 3,
+    'the player listener to observe the host kick',
+  );
+  stage = 'host kicks guest-owned player';
+  await deleteDoc(doc(hostRoomRef, 'players', kickTargetPlayerId));
+  kickTargetPlayerId = undefined;
+  const playerCount = (await hostSeesKick).size;
 
   let unauthorizedUpdateRejected = false;
   try {
@@ -174,9 +195,12 @@ try {
     roomCode,
     anonymousClients: 2,
     playersSharingOneAnonymousIdentity: 2,
+    joinedPlayerCount,
     playerCount,
     guestRead: true,
     guestWriteRejected: true,
+    unauthorizedKickRejected: true,
+    hostKickObserved: true,
     hostUpdateObserved: true,
     realtimeListenerObserved: true,
     roundAcknowledgmentObserved: true,
@@ -190,6 +214,7 @@ try {
   throw error;
 } finally {
   listenerUnsubscribes.forEach((unsubscribe) => unsubscribe());
+  if (kickTargetPlayerId) await deleteDoc(doc(guestDb, 'rooms', roomCode, 'players', kickTargetPlayerId)).catch(() => undefined);
   if (guestPlayerId) await deleteDoc(doc(guestDb, 'rooms', roomCode, 'players', guestPlayerId)).catch(() => undefined);
   if (sharedIdentityPlayerId) await deleteDoc(doc(hostDb, 'rooms', roomCode, 'players', sharedIdentityPlayerId)).catch(() => undefined);
   if (hostPlayerId) await deleteDoc(doc(hostDb, 'rooms', roomCode, 'players', hostPlayerId)).catch(() => undefined);

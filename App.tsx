@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   AppState,
   Image,
   KeyboardAvoidingView,
@@ -18,7 +19,7 @@ import {
 import { LobbySnapshot, RoomStatus } from './src/domain/game';
 import { DEFAULT_WORD_LIST_ID, getWordList, WORD_LISTS } from './src/domain/locations';
 import { isFirebaseConfigured } from './src/firebase/config';
-import { acknowledgeRound, createRoom, endRound, joinRoom, leaveRoom as removePlayerFromRoom, startRound, subscribeToLobby, updateRoomSettings, type LobbyConnectionState } from './src/services/lobby';
+import { acknowledgeRound, createRoom, endRound, joinRoom, kickPlayer, leaveRoom as removePlayerFromRoom, startRound, subscribeToLobby, updateRoomSettings, type LobbyConnectionState } from './src/services/lobby';
 
 type Session = { roomCode: string; playerId: string };
 type EntryScreen = 'home' | 'create' | 'join';
@@ -35,6 +36,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [roleRevealed, setRoleRevealed] = useState(false);
   const [connectionState, setConnectionState] = useState<LobbyConnectionState>('connecting');
+  const [kickingPlayerId, setKickingPlayerId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!session) return;
@@ -159,6 +161,29 @@ export default function App() {
     }
   }
 
+  function handleKick(playerId: string, playerName: string) {
+    if (!session || kickingPlayerId) return;
+    const remove = async () => {
+      setKickingPlayerId(playerId);
+      setError(null);
+      try {
+        await kickPlayer(session.roomCode, session.playerId, playerId);
+      } catch (cause) {
+        setError(readableError(cause));
+      } finally {
+        setKickingPlayerId(null);
+      }
+    };
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Remove ${playerName} from the lobby?`)) void remove();
+      return;
+    }
+    Alert.alert('Remove player?', `${playerName} will be removed from the lobby.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Kick', style: 'destructive', onPress: () => { void remove(); } },
+    ]);
+  }
+
   if (!session) {
     if (entryScreen === 'home') {
       return (
@@ -227,8 +252,17 @@ export default function App() {
     );
   }
 
-  if (!lobby || !currentPlayer) {
+  if (!lobby) {
     return <Screen><ActivityIndicator color="#4C9AFF" size="large" /><Text style={styles.loadingText}>Joining lobby {session.roomCode}…</Text></Screen>;
+  }
+
+  if (!currentPlayer) {
+    return (
+      <Screen>
+        <PageHeading eyebrow="REMOVED" title="You were removed" subtitle="The host removed you from this lobby." />
+        <PrimaryButton label="Return home" onPress={() => { setSession(null); setLobby(null); setEntryScreen('home'); }} />
+      </Screen>
+    );
   }
 
   const isHost = lobby.room.hostId === session.playerId;
@@ -325,6 +359,11 @@ export default function App() {
               <View style={styles.avatar}><Text style={styles.avatarText}>{player.name.slice(0, 1).toUpperCase()}</Text></View>
               <Text style={styles.playerName}>{player.name}</Text>
               {player.id === lobby.room.hostId ? <Text style={styles.hostBadge}>HOST</Text> : null}
+              {isHost && player.id !== lobby.room.hostId ? (
+                <Pressable accessibilityRole="button" disabled={kickingPlayerId !== null} onPress={() => handleKick(player.id, player.name)} style={({ pressed }) => [styles.kickButton, kickingPlayerId === player.id && styles.disabled, pressed && styles.pressed]}>
+                  <Text style={styles.kickButtonText}>{kickingPlayerId === player.id ? 'Removing…' : 'Kick'}</Text>
+                </Pressable>
+              ) : null}
             </View>
           ))}
         </View>
@@ -522,6 +561,8 @@ const styles = StyleSheet.create({
   avatarText: { color: colors.blueLight, fontSize: 16, fontWeight: '900' },
   playerName: { color: '#E9F1FC', flex: 1, fontSize: 16, fontWeight: '700' },
   hostBadge: { color: colors.blueLight, fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
+  kickButton: { backgroundColor: '#2A1118', borderColor: '#71303D', borderRadius: 9, borderWidth: 1, paddingHorizontal: 11, paddingVertical: 7 },
+  kickButtonText: { color: '#FF9AAA', fontSize: 11, fontWeight: '900', letterSpacing: 0.4 },
   waitingBox: { alignItems: 'center', flexDirection: 'row', gap: 10, justifyContent: 'center', paddingVertical: 13 },
   waiting: { color: colors.muted, fontSize: 14 },
   gameIntro: { gap: 4 },

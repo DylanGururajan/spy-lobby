@@ -31,7 +31,8 @@
     "doctor": "npx expo-doctor",
     "firebase:login": "firebase login --no-localhost",
     "firebase:deploy": "npm run build:web && firebase deploy --only firestore:rules,hosting",
-    "firebase:verify": "node --env-file=.env.local scripts/verify-firebase.mjs"
+    "firebase:verify": "node --env-file=.env.local scripts/verify-firebase.mjs",
+    "firebase:verify:emulator": "npx --yes firebase-tools@14.27.0 emulators:exec --only auth,firestore --project blend-in-delon \"node scripts/verify-kick-rules.mjs\""
   },
   "private": true
 }

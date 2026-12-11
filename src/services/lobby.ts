@@ -42,14 +42,14 @@ export function subscribeToLobby(
   onConnectionChange: (state: LobbyConnectionState) => void = () => undefined,
 ): LobbySubscription {
   const { db } = getFirebase(); const roomRef = doc(db, 'rooms', roomCode); const playersQuery = query(collection(roomRef, 'players'), orderBy('joinedAt'));
-  let room: Room | null = null; let players: Player[] = []; let roomLoaded = false; let stopped = false; let refreshInFlight = false; let connectionState: LobbyConnectionState | null = null; let latestTransitionSequence = -1;
+  let room: Room | null = null; let players: Player[] = []; let roomLoaded = false; let playersLoaded = false; let stopped = false; let refreshInFlight = false; let connectionState: LobbyConnectionState | null = null; let latestTransitionSequence = -1;
   const reportConnection = (state: LobbyConnectionState) => {
     if (state === connectionState) return;
     connectionState = state;
     onConnectionChange(state);
   };
   const emit = () => {
-    if (!roomLoaded) return;
+    if (!roomLoaded || !playersLoaded) return;
     if (!room) onChange(null); else onChange({ room, players });
   };
   const applyRoomSnapshot = (snapshot: DocumentSnapshot) => {
@@ -77,6 +77,7 @@ export function subscribeToLobby(
     reportConnection(snapshot.metadata.fromCache ? (isBrowserOffline() ? 'offline' : 'reconnecting') : 'live');
   }, handleListenError);
   const unsubscribePlayers = onSnapshot(playersQuery, (snapshot) => {
+    playersLoaded = true;
     players = snapshot.docs.map((playerDoc) => ({ id: playerDoc.id, name: playerDoc.data().name, joinedAt: timestampToMillis(playerDoc.data().joinedAt), acknowledgedRoundId: playerDoc.data().acknowledgedRoundId ?? 0 }));
     emit();
   }, handleListenError);
@@ -126,6 +127,20 @@ export async function leaveRoom(roomCode: string, playerId: string) {
         : {}),
     });
     transaction.delete(playerRef);
+  });
+}
+
+export async function kickPlayer(roomCode: string, hostPlayerId: string, targetPlayerId: string) {
+  if (hostPlayerId === targetPlayerId) throw new Error('The host cannot kick themselves.');
+  const { db } = getFirebase(); const userId = await currentUserId(); const roomRef = doc(db, 'rooms', roomCode); const targetRef = doc(roomRef, 'players', targetPlayerId);
+  await runTransaction(db, async (transaction) => {
+    const roomSnapshot = await transaction.get(roomRef);
+    const targetSnapshot = await transaction.get(targetRef);
+    if (!roomSnapshot.exists()) throw new Error('Room not found.');
+    if (roomSnapshot.data().hostId !== hostPlayerId || roomSnapshot.data().hostUserId !== userId) throw new Error('Only the host can remove players.');
+    if (roomSnapshot.data().status !== RoomStatus.Lobby) throw new Error('Players can only be removed from the lobby.');
+    if (!targetSnapshot.exists()) return;
+    transaction.delete(targetRef);
   });
 }
 
