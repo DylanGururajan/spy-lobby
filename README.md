@@ -2,7 +2,7 @@
 
 A lightweight social-deduction lobby built with Expo, React Native, TypeScript, Firebase Authentication, and Cloud Firestore. One player is the undercover otter; everyone else receives the same location.
 
-**Play Here: ** https://undercover-otter.web.app/
+**Play Here:** https://undercover-otter.web.app/
 
 ## Current MVP
 
