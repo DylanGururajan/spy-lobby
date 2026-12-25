@@ -2,6 +2,65 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+    match /lobbies/{code} {
+      function uid() { return request.auth.uid; }
+      function before() { return resource.data; }
+      function after() { return request.resource.data; }
+      function only(fields) { return after().diff(before()).affectedKeys().hasOnly(fields); }
+      function member() { return uid() in before().players; }
+      function validPlayer() {
+        let p = after().players[uid()];
+        return p.keys().hasOnly(['name','joined','seen','ack','vote'])
+          && p.name is string && p.name.size() >= 2 && p.name.size() <= 24
+          && p.joined is int && p.seen == request.time && p.ack == 0 && p.vote == null;
+      }
+      function ownChange() {
+        let old = before().players;
+        let next = after().players;
+        return only(['players']) && next.diff(old).affectedKeys().hasOnly([uid()])
+          && ((!member() && before().phase == 'lobby' && validPlayer())
+            || (member() && !(uid() in next) && before().host != uid())
+            || (member() && uid() in next
+              && next[uid()].diff(old[uid()]).affectedKeys().hasOnly(['seen','ack','vote'])
+              && (next[uid()].seen == old[uid()].seen || next[uid()].seen == request.time)
+              && (next[uid()].ack == old[uid()].ack || next[uid()].ack == before().round)
+              && (next[uid()].vote == old[uid()].vote ||
+                (before().phase == 'playing' && before().settings.voting
+                 && next[uid()].vote in old && next[uid()].vote != uid()))));
+      }
+      function transfer() {
+        return member() && before().players[before().host].seen + duration.value(180,'s') <= request.time
+          && only(['host','players']) && after().host == uid()
+          && after().players.diff(before().players).affectedKeys().hasOnly([uid()])
+          && after().players[uid()].diff(before().players[uid()]).affectedKeys().hasOnly(['seen'])
+          && after().players[uid()].seen == request.time;
+      }
+      function hostChange() {
+        let delta = after().players.diff(before().players);
+        return before().host == uid() && delta.addedKeys().size() == 0
+          && ((after().host == uid() && (
+            (before().phase == 'lobby' && after().phase == 'lobby' && only(['settings','players']) && delta.changedKeys().size() == 0)
+            || (before().phase == 'lobby' && after().phase == 'playing'
+              && delta.removedKeys().size() == 0 && after().round == before().round + 1
+              && after().players.size() >= 2 * before().settings.otters + 1
+              && after().settings == before().settings && after().started == request.time)
+            || (only(['phase']) && ((before().phase == 'playing' && after().phase == 'results')
+              || (before().phase == 'results' && after().phase == 'lobby')))))
+          || (only(['host','players','phase']) && after().phase == 'lobby'
+             && !(uid() in after().players) && delta.affectedKeys().hasOnly([uid()])));
+      }
+      allow get: if signedIn();
+      allow create: if signedIn() && code.matches('[A-Z0-9]{6}') && after().host == uid()
+        && after().players.size() == 1 && validPlayer() && after().phase == 'lobby'
+        && after().round == 0 && after().expiresAt > request.time
+        && after().expiresAt <= request.time + duration.value(370,'m');
+      allow update: if signedIn() && request.time < before().expiresAt
+        && after().expiresAt == before().expiresAt && after().players.size() <= 30
+        && after().host in after().players && (ownChange() || transfer() || hostChange());
+      allow delete: if signedIn() && (before().expiresAt <= request.time ||
+        (before().host == uid() && before().players.size() == 1));
+    }
+    // Legacy clients use rooms until their sessions drain.
     match /rooms/{roomCode} {
       function unchangedHost() {
         return request.resource.data.hostUserId == resource.data.hostUserId

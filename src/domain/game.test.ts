@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { chooseNextHost, createRoundAssignment, roomTransitionSequence, RoomStatus, type Player } from './game';
+import {
+  chooseNextHost,
+  createRoundAssignment,
+  roomTransitionSequence,
+  RoomStatus,
+  type Player,
+} from './game';
 import { chooseRandomWord, getWordList, WORD_LISTS } from './locations';
 import { generateRoomCode } from './room-code';
 
@@ -23,7 +29,11 @@ describe('createRoundAssignment', () => {
 
   it('randomly assigns a player to start the questioning', () => {
     const rolls = [0, 0, 0.999];
-    const assignment = createRoundAssignment(['one', 'two', 'three'], 'animals', () => rolls.shift() ?? 0);
+    const assignment = createRoundAssignment(
+      ['one', 'two', 'three'],
+      'animals',
+      () => rolls.shift() ?? 0,
+    );
     expect(assignment.startingPlayerId).toBe('three');
   });
 });

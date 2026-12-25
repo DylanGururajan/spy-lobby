@@ -11,13 +11,20 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
+    "react-native-qrcode-svg": "^6.3.60",
     "react-native-safe-area-context": "~5.7.0",
-    "react-native-web": "^0.21.2"
+    "react-native-svg": "^15.15.4",
+    "react-native-web": "^0.21.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "firebase-tools": "^15.29.0",
+    "prettier": "^3.10.3",
     "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^5.0.0"
   },
   "scripts": {
@@ -32,7 +39,10 @@
     "firebase:login": "firebase login --no-localhost",
     "firebase:deploy": "npm run build:web && firebase deploy --only firestore:rules,hosting",
     "firebase:verify": "node --env-file=.env.local scripts/verify-firebase.mjs",
-    "firebase:verify:emulator": "npx --yes firebase-tools@14.27.0 emulators:exec --only auth,firestore --project blend-in-delon \"node scripts/verify-kick-rules.mjs\""
+    "firebase:verify:emulator": "firebase emulators:exec --only auth,firestore --project demo-otter \"node scripts/verify-kick-rules.mjs && vitest run src/services/lobby.integration.test.ts\"",
+    "lint": "eslint App.tsx src",
+    "format": "prettier --write App.tsx src",
+    "check": "npm run lint && npm run typecheck && npm test"
   },
   "private": true
 }

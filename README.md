@@ -1,22 +1,16 @@
 # Undercover Otter
 
-A lightweight social-deduction lobby built with Expo, React Native, TypeScript, Firebase Authentication, and Cloud Firestore. One player is the undercover otter; everyone else receives the same location.
+A lightweight social-deduction lobby built with Expo, React Native, TypeScript, Firebase Authentication, and Cloud Firestore. One to three undercover otters try to discover the word the other players share.
 
 **Play Here:** https://undercover-otter.web.app/
 
-## Current MVP
+## Playing
 
-- Open on the web or in Expo Go without a visible login
-- Create or join a six-character room
-- Choose between starter word lists and change the selection before the game starts
-- Synchronize lobby players in real time
-- Recover stale lobby clients with authoritative refreshes after reconnects, foregrounding, and a short lobby watchdog
-- Let the host remove a non-host player from the lobby
-- Remove players when they leave and promote the next player if the host exits
-- Let the host randomly select a secret word and undercover otter
-- Track a monotonic round ID and show the host how many players acknowledged the current round
-- Privately reveal each player's role and show the round's possible words
-- Mark rooms for expiration after six hours
+- Make a lobby and share its code, QR or invitation link. A link fills the code; guests choose their name. The device remembers the name and most recent session.
+- Use a starter list or enter 3–80 unique words separated by commas or newlines. The host can edit settings in the lobby. The last five words are avoided when the pack is large enough.
+- Choose 1, 2 or 3 otters (minimum 3, 5 or 7 players respectively). Rotation avoids consecutive otters when possible. Up to 30 players per room.
+- The optional timer is a discussion cue, not an automatic reveal. Optional voting lets each person change their single suspect until the host ends the round. Results show the word, otters and vote totals. Votes and assignments are not cryptographically private.
+- A role hides on backgrounding or a new round. Leaving as a non-host does not end a game. Explicit host departure returns everyone to the lobby; lost connectivity instead allows takeover without interrupting play.
 
 ## Setup
 
@@ -34,22 +28,25 @@ The project includes Firebase CLI configuration for Firestore rules and Hosting.
 
 ```bash
 npm run firebase:deploy
-npm run firebase:verify
 ```
 
 The `EXPO_PUBLIC_` Firebase values identify the client project and are not server secrets. Access is controlled by Authentication and Firestore Security Rules.
 
-The merge workflow deploys Firebase Hosting. When `firestore.rules` changes, run `npm run firebase:deploy` from an authenticated development machine so the rules and hosting release are published together.
+**Rollout:** deploy the Firestore rules before or alongside the web bundle. The GitHub workflows deploy hosting only. New clients use one transactional document per room in `lobbies`, not legacy `rooms`. Old and new clients cannot play together. Existing rooms aren't migrated or deleted. The legacy verification scripts still exercise the old schema; the emulator suite also exercises the new service.
 
-Rooms include an `expiresAt` timestamp. Optionally configure a Firestore TTL policy on that field for the `rooms` collection group.
+## Recovery and expiration
 
-On web, leaving through the UI reliably removes the player. Closing or navigating away from the page triggers the same cleanup through `pagehide`, but abrupt browser termination or network loss can interrupt that request. Guaranteed presence would require Firebase Realtime Database `onDisconnect` plus backend synchronization.
+Players are keyed by anonymous Firebase UID. Reopening on the same browser profile/device restores the saved seat, including during play; clearing storage loses that identity. Use separate browser profiles to test different players. Closing a tab no longer counts as explicitly leaving.
+
+Foreground clients send presence roughly every 75–85 seconds and refresh on resume/reconnect. After 180 seconds without a host heartbeat, an active player can automatically take over. Backgrounding counts as inactivity. Inactive players remain on the roster until they leave or the host removes them. Presence writes notify all listeners, so read volume grows with group size.
+
+Rooms expire after six hours. Rules reject subsequent updates, and connected clients attempt cleanup. For fully abandoned rooms enable Firestore TTL on **lobbies.expiresAt** in the Firebase project. New rooms have no player subcollections.
 
 ## Verification
 
 ```bash
-npm test
-npm run typecheck
+npm run check # lint, TypeScript and unit tests
+npm run firebase:verify:emulator # Java 21, local Auth and Firestore
 npm run doctor
 npm run build:web
 ```
@@ -57,3 +54,5 @@ npm run build:web
 The static PWA bundle is written to `dist/` and can be deployed to a free static host such as Cloudflare Pages. The web manifest and iOS home-screen metadata live in `public/` and are copied into every web build.
 
 Starter word lists live in `src/domain/locations.ts`. Their IDs are persisted in lobby settings, so the words can be replaced later without changing the lobby UI or synchronization code.
+
+For local web testing only, run `npx firebase emulators:start --only auth,firestore --project demo-otter` and in a second terminal run `EXPO_PUBLIC_FIREBASE_PROJECT_ID=demo-otter npm run web`. This project ID routes both services to localhost. Otherwise the checked-in defaults point to the live project.
