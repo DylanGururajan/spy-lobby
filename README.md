@@ -32,7 +32,9 @@ npm run firebase:deploy
 
 The `EXPO_PUBLIC_` Firebase values identify the client project and are not server secrets. Access is controlled by Authentication and Firestore Security Rules.
 
-**Rollout:** deploy the Firestore rules before or alongside the web bundle. The GitHub workflows deploy hosting only. New clients use one transactional document per room in `lobbies`, not legacy `rooms`. Old and new clients cannot play together. Existing rooms aren't migrated or deleted. The legacy verification scripts still exercise the old schema; the emulator suite also exercises the new service.
+**Rollout:** pushes to `main` test and build the app, deploy Firestore rules, then deploy live Hosting. Rules deployment must succeed before the new web bundle is published. The existing `FIREBASE_SERVICE_ACCOUNT_BLEND_IN_DELON` GitHub secret is used for both deployments; its service account needs the **Firebase Rules Admin** role (`roles/firebaserules.admin`) in addition to its Hosting permissions. PR previews deploy Hosting only and do not change production rules, so schema-changing previews require compatible rules to be deployed separately.
+
+New clients use one transactional document per room in `lobbies`, not legacy `rooms`. Old and new clients cannot play together. Existing rooms aren't migrated or deleted. The legacy verification scripts still exercise the old schema; the emulator suite also exercises the new service. If anonymous sign-in succeeds but lobby creation reports insufficient permissions, check that the latest `firestore.rules` were deployed to the same project as the web app.
 
 ## Recovery and expiration
 

@@ -23,6 +23,14 @@ jobs:
       - run: npm run check
       - run: npm run firebase:verify:emulator
       - run: npm run build:web
+      # Hosting's deploy action does not publish Firestore rules. Deploy them
+      # first so a schema change cannot ship a client the database rejects.
+      - name: Authenticate for Firestore rules deployment
+        uses: google-github-actions/auth@v3
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_BLEND_IN_DELON }}
+      - name: Deploy Firestore rules before Hosting
+        run: npx firebase deploy --only firestore:rules --project blend-in-delon --non-interactive
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

@@ -38,6 +38,9 @@ ui-debug.log
 .env.local
 .env*.local
 
+# Temporary credentials created by google-github-actions/auth
+gha-creds-*.json
+
 # typescript
 *.tsbuildinfo
 
