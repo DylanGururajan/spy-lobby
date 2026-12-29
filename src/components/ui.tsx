@@ -47,13 +47,13 @@ export function PageHeading({
 }: {
   eyebrow: string;
   title: string;
-  subtitle: string;
+  subtitle?: string;
 }) {
   return (
     <View style={styles.pageHeading}>
       <Text style={styles.eyebrow}>{eyebrow}</Text>
       <Text style={styles.pageTitle}>{title}</Text>
-      <Text style={styles.subtitle}>{subtitle}</Text>
+      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
     </View>
   );
 }

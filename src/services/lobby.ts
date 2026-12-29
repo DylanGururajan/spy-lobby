@@ -23,7 +23,7 @@ export async function identity() {
 }
 function player(name: string, joined: number) {
   const clean = playerSchema.shape.name.parse(name);
-  return { name: clean, joined, seen: serverTimestamp(), vote: null, ack: 0 };
+  return { name: clean, joined, seen: serverTimestamp(), ack: 0 };
 }
 export async function createRoom(name: string, options: Settings) {
   const id = await identity(),
@@ -60,7 +60,6 @@ type Action =
   | { type: 'kick'; target: string }
   | { type: 'settings'; settings: Settings }
   | { type: 'start' | 'end' | 'reset'; round: number }
-  | { type: 'vote'; target: string; round: number }
   | { type: 'ack'; round: number };
 
 export async function joinRoom(code: string, name: string) {
@@ -115,17 +114,6 @@ export async function act({ code, id }: Session, a: Action) {
             tx.update(ref, { host: id, ['players.' + id + '.seen']: serverTimestamp() });
           return;
         }
-        if (a.type === 'vote') {
-          if (
-            r.phase !== 'playing' ||
-            !r.settings.voting ||
-            !r.players[a.target] ||
-            a.target === id
-          )
-            throw new Error('Invalid vote.');
-          tx.update(ref, new FieldPath('players', id, 'vote'), a.target);
-          return;
-        }
         if (id !== r.host) throw new Error('Only the host can do that.');
         if (a.type === 'end' || a.type === 'reset') {
           if (r.phase !== (a.type === 'end' ? 'playing' : 'results'))
@@ -143,9 +131,8 @@ export async function act({ code, id }: Session, a: Action) {
         if (a.type === 'start') {
           const ids = Object.keys(r.players);
           const names = Object.fromEntries(ids.map((uid) => [uid, r.players[uid].name]));
-          for (const p of Object.values(r.players)) p.vote = null;
           tx.update(ref, {
-            ...deal(ids, r.settings, r.spies, r.recent),
+            ...deal(ids, r.settings, r.recent),
             names,
             players: r.players,
             started: serverTimestamp(),

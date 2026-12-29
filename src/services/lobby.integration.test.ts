@@ -10,6 +10,8 @@ import {
   Timestamp,
   deleteDoc,
   setLogLevel,
+  setDoc,
+  serverTimestamp,
 } from 'firebase/firestore';
 import { act, createRoom, joinRoom, heartbeat } from './lobby';
 import { decode, type Session } from './room';
@@ -46,7 +48,7 @@ describe.skipIf(!host || !authHost)('local lobby transactions', () => {
   const read = async (s: Session) => decode((await getDocFromServer(ref(s))).data());
   async function make() {
     current = 0;
-    const h = await createRoom('Host', { ...defaults, voting: true });
+    const h = await createRoom('Host', defaults);
     current = 1;
     const a = await joinRoom(h.code, 'Second');
     current = 2;
@@ -75,17 +77,35 @@ describe.skipIf(!host || !authHost)('local lobby transactions', () => {
     });
     expect(response.ok).toBe(true);
   }
-  it('runs a round, restores a seat, tallies a vote, resets and rejects stale actions', async () => {
-    const { h, a, b } = await make();
+  it('creates four-character lobbies and rejects six-character creation', async () => {
     current = 0;
-    await act(h, { type: 'settings', settings: { ...defaults, voting: true, minutes: 3 } });
+    const h = await createRoom('Host', defaults);
+    expect(h.code).toMatch(/^[A-Z0-9]{4}$/);
+    const data = (await getDocFromServer(ref(h))).data()!;
+    await expect(
+      setDoc(doc(clients[0].db, 'lobbies', 'ABC123'), {
+        ...data,
+        players: { [h.id]: { ...data.players[h.id], seen: serverTimestamp() } },
+      }),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+    await act(h, { type: 'leave' });
+  });
+  it('runs a round, restores a seat, resets and rejects stale actions', async () => {
+    const { h, a } = await make();
+    current = 0;
+    await act(h, { type: 'settings', settings: { ...defaults, custom: ['Moon'], minutes: 3 } });
     await act(h, { type: 'start', round: 0 });
     current = 1;
     expect(await joinRoom(h.code, 'Second')).toEqual(a);
     await act(a, { type: 'ack', round: 1 });
-    await act(a, { type: 'vote', target: b.id, round: 1 });
     await heartbeat(a);
-    expect((await read(h)).players[a.id].vote).toBe(b.id);
+    expect((await read(h)).players[a.id].ack).toBe(1);
+    expect((await read(h)).settings.custom).toEqual(['Moon']);
+    await expect(
+      updateDoc(doc(clients[1].db, 'lobbies', h.code), {
+        ['players.' + a.id + '.vote']: h.id,
+      }),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
     current = 3;
     await expect(joinRoom(h.code, 'Late')).rejects.toThrow('Wait');
     current = 0;
@@ -93,7 +113,7 @@ describe.skipIf(!host || !authHost)('local lobby transactions', () => {
     expect((await read(h)).phase).toBe('results');
     await act(h, { type: 'reset', round: 1 });
     await act(h, { type: 'start', round: 1 });
-    expect((await read(h)).players[a.id].vote).toBeNull();
+    expect((await read(h)).round).toBe(2);
     await expect(act(h, { type: 'end', round: 1 })).rejects.toThrow('changed');
   });
   it('prevents unauthorized kicks and premature takeover, permits host kick', async () => {

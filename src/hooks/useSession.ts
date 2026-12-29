@@ -1,3 +1,4 @@
+import { isRoomCode } from '../domain/room-code';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
@@ -15,7 +16,7 @@ export function useSession() {
   const [invite, setInvite] = useState(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return '';
     const code = new URLSearchParams(window.location.search).get('room')?.toUpperCase() ?? '';
-    return /^[A-Z0-9]{6}$/.test(code) ? code : '';
+    return isRoomCode(code) ? code : '';
   });
   useEffect(() => {
     let active = true;
@@ -27,12 +28,7 @@ export function useSession() {
       if (active) setName(last ?? '');
       if (saved) {
         const { code, id } = JSON.parse(saved);
-        if (
-          (!invite || code === invite) &&
-          /^[A-Z0-9]{6}$/.test(code) &&
-          id === (await identity()) &&
-          active
-        )
+        if ((!invite || code === invite) && isRoomCode(code) && id === (await identity()) && active)
           setSession({ code, id });
       }
     }

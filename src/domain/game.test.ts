@@ -8,12 +8,18 @@ import {
   type Player,
 } from './game';
 import { chooseRandomWord, getWordList, WORD_LISTS } from './locations';
-import { generateRoomCode } from './room-code';
+import { generateRoomCode, isRoomCode } from './room-code';
 
 describe('generateRoomCode', () => {
-  it('creates a six-character, unambiguous code', () => {
-    expect(generateRoomCode(() => 0)).toBe('AAAAAA');
-    expect(generateRoomCode(() => 0.999)).toBe('999999');
+  it('validates four-character lobby codes for invites and saved sessions', () => {
+    expect(isRoomCode('AB23')).toBe(true);
+    for (const invalid of ['ABC', 'ABC123', 'ab23', 'AB!?', '']) {
+      expect(isRoomCode(invalid)).toBe(false);
+    }
+  });
+  it('creates a four-character, unambiguous code', () => {
+    expect(generateRoomCode(() => 0)).toBe('AAAA');
+    expect(generateRoomCode(() => 0.999)).toBe('9999');
   });
 });
 

@@ -10,9 +10,9 @@ service cloud.firestore {
       function member() { return uid() in before().players; }
       function validPlayer() {
         let p = after().players[uid()];
-        return p.keys().hasOnly(['name','joined','seen','ack','vote'])
+        return p.keys().hasOnly(['name','joined','seen','ack'])
           && p.name is string && p.name.size() >= 2 && p.name.size() <= 24
-          && p.joined is int && p.seen == request.time && p.ack == 0 && p.vote == null;
+          && p.joined is int && p.seen == request.time && p.ack == 0;
       }
       function ownChange() {
         let old = before().players;
@@ -21,12 +21,9 @@ service cloud.firestore {
           && ((!member() && before().phase == 'lobby' && validPlayer())
             || (member() && !(uid() in next) && before().host != uid())
             || (member() && uid() in next
-              && next[uid()].diff(old[uid()]).affectedKeys().hasOnly(['seen','ack','vote'])
+              && next[uid()].diff(old[uid()]).affectedKeys().hasOnly(['seen','ack'])
               && (next[uid()].seen == old[uid()].seen || next[uid()].seen == request.time)
-              && (next[uid()].ack == old[uid()].ack || next[uid()].ack == before().round)
-              && (next[uid()].vote == old[uid()].vote ||
-                (before().phase == 'playing' && before().settings.voting
-                 && next[uid()].vote in old && next[uid()].vote != uid()))));
+              && (next[uid()].ack == old[uid()].ack || next[uid()].ack == before().round)));
       }
       function transfer() {
         return member() && before().players[before().host].seen + duration.value(180,'s') <= request.time
@@ -50,7 +47,7 @@ service cloud.firestore {
              && !(uid() in after().players) && delta.affectedKeys().hasOnly([uid()])));
       }
       allow get: if signedIn();
-      allow create: if signedIn() && code.matches('[A-Z0-9]{6}') && after().host == uid()
+      allow create: if signedIn() && code.matches('[A-Z0-9]{4}') && after().host == uid()
         && after().players.size() == 1 && validPlayer() && after().phase == 'lobby'
         && after().round == 0 && after().expiresAt > request.time
         && after().expiresAt <= request.time + duration.value(370,'m');

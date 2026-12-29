@@ -41,7 +41,7 @@ export function Lobby({ room, host, run, busy, session }: Props) {
         <Text style={styles.settingsLabel}>{wordsFor(s).name}</Text>
         <Text style={styles.smallMuted}>
           {s.otters} {s.otters === 1 ? 'otter' : 'otters'} ·{' '}
-          {s.minutes ? s.minutes + ' min' : 'No timer'} · Voting {s.voting ? 'on' : 'off'}
+          {s.minutes ? s.minutes + ' min' : 'No timer'}
         </Text>
       </View>
       <View style={styles.card}>

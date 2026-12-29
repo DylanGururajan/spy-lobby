@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { TextInput, Text, View, Switch, Pressable } from 'react-native';
-import { minimum, parsePack, type Settings } from '../domain/round';
+import { TextInput, Text, View, Pressable } from 'react-native';
+import { parsePack, type Settings } from '../domain/round';
 import { styles, colors } from '../theme/styles';
 import { FieldLabel, SecondaryButton, WordListPicker } from './ui';
 
@@ -31,6 +31,7 @@ function Choices({
 }
 export function Options({ value, change }: { value: Settings; change: (s: Settings) => void }) {
   const [draft, setDraft] = useState(value.custom.join(', '));
+  const [addingWords, setAddingWords] = useState(value.custom.length > 0);
   const patch = (p: Partial<Settings>) => change({ ...value, ...p });
   return (
     <>
@@ -39,11 +40,12 @@ export function Options({ value, change }: { value: Settings; change: (s: Settin
         selectedId={value.wordListId}
         onSelect={(wordListId) => patch({ wordListId })}
       />
-      {value.wordListId === 'custom' ? (
+      {addingWords ? (
         <>
           <FieldLabel>Custom · {value.custom.length} words</FieldLabel>
           <Text style={styles.smallMuted}>
-            Enter 3–80 unique words, separated by commas or new lines. Up to 40 characters each.
+            Add up to 80 words to the selected pack, separated by commas or new lines. Up to 40
+            characters each.
           </Text>
           <TextInput
             multiline
@@ -58,9 +60,9 @@ export function Options({ value, change }: { value: Settings; change: (s: Settin
           />
         </>
       ) : (
-        <SecondaryButton label="Use custom words" onPress={() => patch({ wordListId: 'custom' })} />
+        <SecondaryButton label="Add custom words" onPress={() => setAddingWords(true)} />
       )}
-      <FieldLabel>Otters · minimum {minimum(value)} players</FieldLabel>
+      <FieldLabel>Otters</FieldLabel>
       <Choices items={[1, 2, 3]} value={value.otters} onSelect={(otters) => patch({ otters })} />
       <FieldLabel>Timer · minutes</FieldLabel>
       <Choices
@@ -68,22 +70,6 @@ export function Options({ value, change }: { value: Settings; change: (s: Settin
         value={value.minutes}
         onSelect={(minutes) => patch({ minutes })}
       />
-      {(['rotate', 'voting'] as const).map((k) => (
-        <Pressable
-          accessibilityRole="switch"
-          accessibilityState={{ checked: value[k] }}
-          onPress={() => patch({ [k]: !value[k] })}
-          style={styles.playerRow}
-          key={k}
-        >
-          <Text style={styles.playerName}>
-            {k === 'rotate' ? 'Avoid repeat otters' : 'Allow voting'}
-          </Text>
-          <View pointerEvents="none">
-            <Switch accessible={false} value={value[k]} />
-          </View>
-        </Pressable>
-      ))}
     </>
   );
 }

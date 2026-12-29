@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Text, View } from 'react-native';
-import { wordsFor, tally } from '../domain/round';
+import { Text } from 'react-native';
+import { wordsFor } from '../domain/round';
 import { roster } from '../services/room';
 import { styles } from '../theme/styles';
-import { PrimaryButton, SecondaryButton, RoundPlayers, PageHeading } from '../components/ui';
+import { PrimaryButton, RoundPlayers, PageHeading } from '../components/ui';
 import { RoleCard } from '../components/RoleCard';
 import type { Props } from './RoomScreen';
 function Timer({ until }: { until: number }) {
@@ -41,25 +41,6 @@ export function Round({ room: r, session: { id }, busy, run, host }: Props) {
         word={r.word}
         selectedWordList={wordsFor(r.settings)}
       />
-      {r.settings.voting ? (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Who’s undercover?</Text>
-          <Text style={styles.smallMuted}>
-            Choose one suspect. You can change your vote until the host ends the round.{' '}
-            {players.filter((p) => p.vote).length} of {players.length} voted.
-          </Text>
-          {players
-            .filter((p) => p.id !== id)
-            .map((p) => (
-              <SecondaryButton
-                key={p.id}
-                disabled={busy}
-                label={(r.players[id].vote === p.id ? '✓ ' : '') + p.name}
-                onPress={() => run({ type: 'vote', target: p.id, round: r.round })}
-              />
-            ))}
-        </View>
-      ) : null}
       {host ? (
         <PrimaryButton
           disabled={busy}
@@ -71,7 +52,6 @@ export function Round({ room: r, session: { id }, busy, run, host }: Props) {
   );
 }
 export function Results({ room: r, run, host, busy }: Props) {
-  const counts = tally(roster(r).map((p) => p.vote));
   return (
     <>
       <PageHeading
@@ -82,20 +62,6 @@ export function Results({ room: r, run, host, busy }: Props) {
           r.spies.map((id) => r.names[id]).join(', ')
         }
       />
-      {r.settings.voting ? (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Votes</Text>
-          {counts.length ? (
-            counts.map(([id, n]) => (
-              <Text key={id} style={styles.playerName}>
-                {r.names[id]} · {n}
-              </Text>
-            ))
-          ) : (
-            <Text style={styles.smallMuted}>No votes cast.</Text>
-          )}
-        </View>
-      ) : null}
       {host ? (
         <PrimaryButton
           disabled={busy}

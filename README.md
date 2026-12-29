@@ -6,10 +6,10 @@ A lightweight social-deduction lobby built with Expo, React Native, TypeScript, 
 
 ## Playing
 
-- Make a lobby and share its code, QR or invitation link. A link fills the code; guests choose their name. The device remembers the name and most recent session.
-- Use a starter list or enter 3–80 unique words separated by commas or newlines. The host can edit settings in the lobby. The last five words are avoided when the pack is large enough.
-- Choose 1, 2 or 3 otters (minimum 3, 5 or 7 players respectively). Rotation avoids consecutive otters when possible. Up to 30 players per room.
-- The optional timer is a discussion cue, not an automatic reveal. Optional voting lets each person change their single suspect until the host ends the round. Results show the word, otters and vote totals. Votes and assignments are not cryptographically private.
+- Make a lobby and share its four-character code, QR or invitation link. A link fills the code; guests choose their name. The device remembers the name and most recent session.
+- Choose a starter list and optionally add up to 80 custom words separated by commas or newlines. The combined list is deduplicated and displayed alphabetically. The host can edit settings in the lobby. The last five words are avoided when the pack is large enough.
+- Choose 1, 2 or 3 otters (minimum 3, 5 or 7 players respectively). Otters are chosen randomly each round; consecutive assignments are allowed. Up to 30 players per room.
+- The optional timer is a discussion cue, not an automatic reveal. The host ends the round to reveal the word and otters. Assignments are not cryptographically private.
 - A role hides on backgrounding or a new round. Leaving as a non-host does not end a game. Explicit host departure returns everyone to the lobby; lost connectivity instead allows takeover without interrupting play.
 
 ## Setup

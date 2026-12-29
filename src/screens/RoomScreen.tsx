@@ -30,7 +30,7 @@ export function RoomScreen({ session, exit }: { session: Session; exit: (why: st
       return true;
     } catch (e) {
       setError(
-        e instanceof ZodError ? 'Enter 3–80 distinct words, up to 40 characters each.' : message(e),
+        e instanceof ZodError ? 'Add up to 80 words, up to 40 characters each.' : message(e),
       );
       return false;
     } finally {

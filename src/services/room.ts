@@ -9,7 +9,6 @@ export const playerSchema = z.object({
   joined: z.number(),
   seen: z.instanceof(Timestamp),
   ack: z.number().int(),
-  vote: z.string().nullable(),
 });
 const schema = z
   .object({

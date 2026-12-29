@@ -1,3 +1,4 @@
+import { isRoomCode, ROOM_CODE_LENGTH } from '../domain/room-code';
 import logo from '../../assets/otter-detective.png';
 import { useState } from 'react';
 import { Text, TextInput, Image, View } from 'react-native';
@@ -26,14 +27,14 @@ export function Entry({ name, setName, invite, notice, enter }: ReturnType<typeo
   const [error, setError] = useState('');
   async function submit() {
     if (name.trim().length < 2) return setError('Enter at least two characters.');
-    if (page === 'join' && code.length !== 6) return setError('Enter a six-character code.');
+    if (page === 'join' && !isRoomCode(code)) return setError('Enter a four-character code.');
     setBusy(true);
     setError('');
     try {
       enter(page === 'join' ? await joinRoom(code, name) : await createRoom(name, settings));
     } catch (e) {
       setError(
-        e instanceof ZodError ? 'Enter 3–80 distinct words, up to 40 characters each.' : message(e),
+        e instanceof ZodError ? 'Add up to 80 words, up to 40 characters each.' : message(e),
       );
     } finally {
       setBusy(false);
@@ -75,11 +76,7 @@ export function Entry({ name, setName, invite, notice, enter }: ReturnType<typeo
       <PageHeading
         eyebrow="UNDERCOVER OTTER"
         title={page === 'join' ? 'Find your friends' : 'Set the rules'}
-        subtitle={
-          page === 'join'
-            ? 'Use the code from your host.'
-            : 'You can adjust these options in the lobby.'
-        }
+        subtitle={page === 'join' ? 'Use the code from your host.' : undefined}
       />
       <View style={styles.card}>
         <FieldLabel>Your name</FieldLabel>
@@ -90,8 +87,8 @@ export function Entry({ name, setName, invite, notice, enter }: ReturnType<typeo
             <TextInput
               style={styles.input}
               value={code}
-              maxLength={6}
-              placeholder="ABC123"
+              maxLength={ROOM_CODE_LENGTH}
+              placeholder="ABCD"
               placeholderTextColor="#526078"
               onChangeText={(v) => setCode(v.replace(/[^a-z0-9]/gi, '').toUpperCase())}
             />
